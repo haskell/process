@@ -99,6 +99,8 @@ library
     -- the symbol when linking against process on darwin
     if os(darwin)
         ld-options: -Wl,-U,_posix_spawn_file_actions_addchdir
+        -- ditto
+        ld-options: -Wl,-U,_pipe2
 
     include-dirs: include
     install-includes:
