@@ -239,12 +239,6 @@ getProcessExitCode (ProcHandle handle, int *pExitCode)
 
     if (res == 0) return 0;
 
-    if (errno == ECHILD)
-    {
-        *pExitCode = 0;
-        return 1;
-    }
-
     return -1;
 }
 
