@@ -15,7 +15,7 @@ import Data.Char (isDigit)
 import Data.IORef
 import Data.List (isInfixOf)
 import Data.Maybe (isNothing)
-import System.IO (hClose, hFlush, openBinaryTempFile, hGetContents, hPutStr)
+import System.IO (hClose, hFlush, openBinaryTempFile, hGetContents, hGetLine, hPutStr, hPutStrLn)
 import qualified Data.ByteString as SBS
 import qualified Data.ByteString.Lazy as LBS
 import qualified Data.ByteString.Char8 as S8
@@ -62,6 +62,7 @@ main = do
     -- With WinIO, also run the test with the child process using WinIO
     testCommunicationHandle True
 #endif
+    testCloseCommunicationHandleKeepsChildBlocking
     putStrLn ">>> Tests passed successfully"
 
 run :: String -> IO () -> IO ()
@@ -310,11 +311,6 @@ testCommunicationHandle childUsesWinIO = do
     [ "testCommunicationHandle {"
     , "parentUsesWinIO: " ++ show parentUsesWinIO
     ]
-  -- Workaround for Cabal bug #9854 (cli-child executable not in PATH).
-  let cliChild =
-        case lookup "cli-child" processInternalExes of
-          Just cliChildPath -> cliChildPath
-          Nothing -> "cli-child" <.> exeExtension
   (ex, output) <-
     readCreateProcessWithExitCodeCommunicationHandle
       (\(chTheyRead, chTheyWrite) ->
@@ -333,6 +329,34 @@ testCommunicationHandle childUsesWinIO = do
     ExitFailure {} ->
       error $ "testCommunicationHandle: child exited with exception " ++ show ex
   putStrLn "testCommunicationHandle }"
+
+-- | Closing a 'CommunicationHandle' shouldn't change the underlying handle
+-- (that might have been inherited e.g. by a children process) to non-blocking.
+testCloseCommunicationHandleKeepsChildBlocking :: IO ()
+testCloseCommunicationHandleKeepsChildBlocking = unless isWindows $
+  run "closeCommunicationHandle keeps the child's copy blocking" $ do
+    (chTheyRead, hWeWrite) <- createTheyReadWeWritePipe
+    (Just hIn, Just hOut, _, ph) <- createProcess
+      (proc cliChild ["flags", show chTheyRead])
+        { std_in = CreatePipe, std_out = CreatePipe }
+    -- Read the fd flags before and after closing the handle
+    before <- hGetLine hOut
+    closeCommunicationHandle chTheyRead
+    hPutStrLn hIn "" >> hClose hIn
+    after <- hGetLine hOut
+    _ <- waitForProcess ph
+    hClose hWeWrite
+    putStrLn $ "child's file status flags: before " ++ before
+            ++ ", after " ++ after
+    unless (before == after) $
+      error "closeCommunicationHandle changed the child's file status flags"
+
+-- Workaround for Cabal bug #9854 (cli-child executable not in PATH).
+cliChild :: FilePath
+cliChild =
+  case lookup "cli-child" processInternalExes of
+    Just cliChildPath -> cliChildPath
+    Nothing -> "cli-child" <.> exeExtension
 
 testAddChdir :: IO ()
 testAddChdir = run "testAddChdir" $ handleIOErr $ do
