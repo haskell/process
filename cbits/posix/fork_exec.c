@@ -134,7 +134,15 @@ do_spawn_fork (char *const args[],
     int forkCommunicationFds[2];
     int r;
 
-#if defined(HAVE_PIPE2)
+#if defined(HAVE_PIPE2) && defined(__APPLE__)
+    // pipe2 was introduced in macOS SDK 27, but will
+    // be NULL when running on < 27 macOS versions.
+    // See process#394 and process#356
+    // NB. this check can be removed in 10 years time, when we can assume
+    // everyone compiling process has autoconf > 2.73, which already doesn't
+    // advertise `HAVE_PIPE2` when targeting macOS < 27
+    r = pipe2 == NULL ? pipe(forkCommunicationFds) : pipe2(forkCommunicationFds, O_CLOEXEC);
+#elif defined(HAVE_PIPE2)
     r = pipe2(forkCommunicationFds, O_CLOEXEC);
 #else
     r = pipe(forkCommunicationFds);
