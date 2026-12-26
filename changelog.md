@@ -9,6 +9,8 @@
   all of the inheritable handles of the parent process.
 * On Windows, process spawned with `close_fds = True` can now be spawned
   concurrently with eachother.
+* Fix spawning a process with `cwd = Just "/"` and a custom `env` on platforms
+  without `execvpe` (e.g. macOS).
 
 ## 1.6.30.0 *June 2026*
 
