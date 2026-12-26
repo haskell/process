@@ -119,10 +119,11 @@ static char *get_executable_search_path(void) {
  * N.B. the caller is responsible for free()ing the result.
  */
 char *find_executable(char *working_dir, char *filename) {
-    /* Drop trailing slash from working directory if necessary */
+    /* Drop trailing slash from working directory if necessary, taking care not
+     * to turn "/" into the empty string. */
     if (working_dir) {
         int workdir_len = strlen(working_dir);
-        if (working_dir[workdir_len-1] == '/') {
+        if (workdir_len > 1 && working_dir[workdir_len-1] == '/') {
             working_dir[workdir_len-1] = '\0';
         }
     }

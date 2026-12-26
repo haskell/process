@@ -57,6 +57,7 @@ main = do
     testCreateProcess
     testAddChdir
     testAddChdir2
+    testCwdRoot
     testCloseFdsStdStreams
     testCloseFdsHandleInheritance
     testCommunicationHandle False
@@ -388,6 +389,18 @@ testAddChdir2 = run "testAddChdir2" $ handleIOErr $ do
   exitCode <- waitForProcess commhand
   print exitCode
   where handleIOErr a = a `catchIOError` \e -> putStrLn ("Exc: " ++ show (ioeGetErrorType e))
+
+-- On platforms without execvpe this used to fail with ENOENT, since the working
+-- directory was truncated to the empty string. close_fds forces the use of fork.
+testCwdRoot :: IO ()
+testCwdRoot = unless isWindows $ run "cwd = / with custom environment" $ do
+  (_, _, _, ph) <- createProcess (proc "true" [])
+    { cwd = Just "/"
+    , env = Just [("PATH", "/bin:/usr/bin")]
+    , close_fds = True
+    }
+  ec <- waitForProcess ph
+  unless (ec == ExitSuccess) $ error $ "unexpected exit code: " ++ show ec
 
 withCurrentDirectory :: FilePath -> IO a -> IO a
 withCurrentDirectory new inner = do
